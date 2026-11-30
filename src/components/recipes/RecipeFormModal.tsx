@@ -241,9 +241,13 @@ export const RecipeFormModal: React.FC<RecipeFormModalProps> = ({
 
   const [title, setTitle] = useState(initialRecipe?.title || '');
   const [description, setDescription] = useState(initialRecipe?.description || '');
-  const [heroImage, setHeroImage] = useState(initialRecipe?.heroImage || '');
+  const initialCustomHero =
+    initialRecipe?.heroImage && initialRecipe.heroImage !== '/default-recipe.webp'
+      ? initialRecipe.heroImage
+      : '';
+  const [heroImage, setHeroImage] = useState(initialCustomHero);
   const [originalHeroImage, setOriginalHeroImage] = useState(
-    initialRecipe?.originalHeroImage || initialRecipe?.heroImage || ''
+    initialRecipe?.originalHeroImage || initialCustomHero
   );
   const [heroImageScale, setHeroImageScale] = useState<number>(initialRecipe?.heroImageScale ?? 1.0);
   const [heroImagePosition, setHeroImagePosition] = useState<{ x: number; y: number }>(
@@ -999,7 +1003,7 @@ export const RecipeFormModal: React.FC<RecipeFormModalProps> = ({
       id: initialRecipe?.id || `recipe-${Date.now()}`,
       title: title.trim(),
       description: description.trim(),
-      heroImage: finalHeroImage || 'https://images.unsplash.com/photo-1546069901-ba9599a7e63c?auto=format&fit=crop&w=800&q=80',
+      heroImage: finalHeroImage || '/default-recipe.webp',
       originalHeroImage: originalHeroImage || undefined,
       heroImageScale,
       heroImagePosition,

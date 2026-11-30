@@ -129,11 +129,18 @@ export const RecipeDetailView: React.FC<RecipeDetailViewProps> = ({
           className="relative w-full aspect-16/10 sm:aspect-16/9 max-h-[420px] bg-[#FDECC8]/30 rounded-t-[24px] overflow-hidden shadow-cozy-lg border border-[#F3E5D8] no-print"
         >
           <img
-            src={recipe.heroImage || 'https://images.unsplash.com/photo-1509440159596-0249088772ff?auto=format&fit=crop&w=1200&q=80'}
+            src={recipe.heroImage || '/default-recipe.webp'}
             alt={recipe.title}
+            onError={(e) => {
+              const img = e.currentTarget;
+              if (!img.src.endsWith('/default-recipe.webp')) {
+                img.src = '/default-recipe.webp';
+              }
+            }}
             className={`w-full h-full ${
               recipe.heroImageScale !== undefined &&
               recipe.heroImageScale < 0.99 &&
+              recipe.heroImage &&
               !recipe.heroImage.startsWith('data:image/')
                 ? 'object-contain bg-[#FFFDF7]'
                 : 'object-cover'

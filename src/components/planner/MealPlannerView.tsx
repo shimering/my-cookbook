@@ -303,8 +303,14 @@ export const MealPlannerView: React.FC<MealPlannerViewProps> = ({
                         >
                           {matchedRecipe ? (
                             <img
-                              src={matchedRecipe.heroImage}
+                              src={matchedRecipe.heroImage || '/default-recipe.webp'}
                               alt={matchedRecipe.title}
+                              onError={(e) => {
+                                const img = e.currentTarget;
+                                if (!img.src.endsWith('/default-recipe.webp')) {
+                                  img.src = '/default-recipe.webp';
+                                }
+                              }}
                               className="w-10 h-10 rounded-lg object-cover shrink-0 border border-[#F5E6BF]"
                             />
                           ) : (
@@ -434,8 +440,14 @@ export const MealPlannerView: React.FC<MealPlannerViewProps> = ({
                       className="flex items-center space-x-2.5 p-2 bg-white hover:bg-[#FFF3CC]/40 border border-[#F3E5D8] rounded-xl cursor-pointer transition-colors"
                     >
                       <img
-                        src={recipe.heroImage}
+                        src={recipe.heroImage || '/default-recipe.webp'}
                         alt={recipe.title}
+                        onError={(e) => {
+                          const img = e.currentTarget;
+                          if (!img.src.endsWith('/default-recipe.webp')) {
+                            img.src = '/default-recipe.webp';
+                          }
+                        }}
                         className="w-9 h-9 rounded-lg object-cover shrink-0 border border-[#F3E5D8]"
                       />
                       <div className="flex-1 min-w-0">

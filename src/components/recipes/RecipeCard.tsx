@@ -8,15 +8,18 @@ interface RecipeCardProps {
   onToggleFavorite: (id: string, e: React.MouseEvent) => void;
 }
 
+const DEFAULT_RECIPE_IMAGE = '/default-recipe.webp';
+
 export const RecipeCard: React.FC<RecipeCardProps> = ({
   recipe,
   onSelect,
   onToggleFavorite,
 }) => {
-  const [imgSrc, setImgSrc] = React.useState(
-    recipe.heroImage ||
-      'https://images.unsplash.com/photo-1495521821757-a1efb6729352?auto=format&fit=crop&w=600&q=80'
-  );
+  const [failedSrc, setFailedSrc] = React.useState<string | null>(null);
+  const imgSrc =
+    !recipe.heroImage || failedSrc === recipe.heroImage
+      ? DEFAULT_RECIPE_IMAGE
+      : recipe.heroImage;
 
   return (
     <div
@@ -29,11 +32,11 @@ export const RecipeCard: React.FC<RecipeCardProps> = ({
           src={imgSrc}
           alt={recipe.title}
           loading="lazy"
-          onError={() =>
-            setImgSrc(
-              'https://images.unsplash.com/photo-1495521821757-a1efb6729352?auto=format&fit=crop&w=600&q=80'
-            )
-          }
+          onError={() => {
+            if (recipe.heroImage) {
+              setFailedSrc(recipe.heroImage);
+            }
+          }}
           className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
         />
         {/* Category Pill Tag in Butter-Peach */}
