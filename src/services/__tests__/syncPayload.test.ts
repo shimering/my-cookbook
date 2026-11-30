@@ -189,4 +189,57 @@ describe('Sync Payload Schema & Reconciliation', () => {
     expect(state.isSyncing).toBe(false);
     expect(state.error).toContain('Cloud sync API (/api/sync)');
   });
+
+  it('sends local deletion tombstones to /api/sync and supports replaceRemote flag', async () => {
+    const store: Record<string, string> = {};
+    vi.stubGlobal('localStorage', {
+      getItem: (k: string) => store[k] ?? null,
+      setItem: (k: string, v: string) => {
+        store[k] = v;
+      },
+      removeItem: (k: string) => {
+        delete store[k];
+      },
+      clear: () => {
+        Object.keys(store).forEach((k) => delete store[k]);
+      },
+    });
+
+    vi.spyOn(cloudflareAuth, 'getAuthToken').mockReturnValue('test-token');
+    Object.defineProperty(navigator, 'onLine', { value: true, configurable: true });
+
+    cloudflareSync.recordDeletion('recipes', 'recipe-deleted-1');
+    cloudflareSync.recordDeletion('groceries', 'groc-deleted-1');
+
+    let capturedBody: {
+      recipes?: Array<{ id: string; deletedAt?: number }>;
+      groceries?: Array<{ id: string; deletedAt?: number }>;
+      replaceRemote?: boolean;
+    } = {};
+
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (_input: RequestInfo | URL, init?: RequestInit) => {
+        capturedBody = JSON.parse(String(init?.body || '{}'));
+        return new Response(
+          JSON.stringify({
+            recipes: [{ id: 'recipe-deleted-1', deletedAt: Date.now() }],
+            mealPlans: [],
+            groceries: [{ id: 'groc-deleted-1', deletedAt: Date.now() }],
+            serverTime: Date.now(),
+          }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } }
+        );
+      })
+    );
+
+    await cloudflareSync.syncNow({ replaceRemote: true });
+
+    expect(capturedBody.replaceRemote).toBe(true);
+    const deletedRecipePayload = capturedBody.recipes?.find((r) => r.id === 'recipe-deleted-1');
+    expect(deletedRecipePayload?.deletedAt).toBeTypeOf('number');
+    const deletedGroceryPayload = capturedBody.groceries?.find((g) => g.id === 'groc-deleted-1');
+    expect(deletedGroceryPayload?.deletedAt).toBeTypeOf('number');
+    expect(await db.recipes.get('recipe-deleted-1')).toBeUndefined();
+  });
 });

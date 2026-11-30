@@ -264,6 +264,24 @@ export const SyncBackupModal: React.FC<SyncBackupModalProps> = ({
                 {syncState.error && (
                   <p className="text-[11px] text-red-500 font-medium">{syncState.error}</p>
                 )}
+
+                <button
+                  type="button"
+                  disabled={syncState.isSyncing}
+                  onClick={async () => {
+                    if (
+                      confirm(
+                        'Replace cloud recipes, meal plans, and groceries with the exact items currently on this device? Any extra deleted items in the cloud will be removed across all devices.'
+                      )
+                    ) {
+                      await cloudflareSync.syncNow({ replaceRemote: true });
+                      setRestoreMessage('Cloud updated to match this device!');
+                    }
+                  }}
+                  className="w-full py-2 px-3 bg-white hover:bg-[#FFF8F6] border border-[#F3E5D8] rounded-full text-[11px] font-semibold text-[#8C726B] hover:text-[#3D231D] transition-colors cursor-pointer disabled:opacity-50"
+                >
+                  Use This Device as Clean Cloud Copy (Remove Old Deleted Items)
+                </button>
               </div>
             ) : (
               /* Logged Out / Form State */

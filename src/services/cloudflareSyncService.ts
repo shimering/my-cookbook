@@ -3,6 +3,43 @@ import type { Recipe, PlannedMeal, GroceryItem, MealSlot } from '../types';
 import { cloudflareAuth } from './cloudflareAuthService';
 
 const LAST_SYNCED_KEY = 'my_cookbook_last_synced_at';
+const TOMBSTONES_KEY = 'my_cookbook_sync_tombstones_v1';
+
+export type SyncEntityKind = 'recipes' | 'mealPlans' | 'groceries';
+
+interface SyncTombstones {
+  recipes: Record<string, number>;
+  mealPlans: Record<string, number>;
+  groceries: Record<string, number>;
+}
+
+function readTombstones(): SyncTombstones {
+  const empty: SyncTombstones = { recipes: {}, mealPlans: {}, groceries: {} };
+  if (typeof localStorage === 'undefined') return empty;
+  try {
+    const raw = localStorage.getItem(TOMBSTONES_KEY);
+    if (!raw) return empty;
+    const parsed = JSON.parse(raw) as Partial<SyncTombstones>;
+    return {
+      recipes: parsed.recipes && typeof parsed.recipes === 'object' ? parsed.recipes : {},
+      mealPlans: parsed.mealPlans && typeof parsed.mealPlans === 'object' ? parsed.mealPlans : {},
+      groceries: parsed.groceries && typeof parsed.groceries === 'object' ? parsed.groceries : {},
+    };
+  } catch {
+    return empty;
+  }
+}
+
+function writeTombstones(tombstones: SyncTombstones): void {
+  if (typeof localStorage === 'undefined') return;
+  try {
+    localStorage.setItem(TOMBSTONES_KEY, JSON.stringify(tombstones));
+  } catch {
+    // ignore storage quota errors
+  }
+}
+
+let scheduledSyncTimer: ReturnType<typeof setTimeout> | null = null;
 
 export interface SyncState {
   isSyncing: boolean;
@@ -111,6 +148,44 @@ export const cloudflareSync = {
   },
 
   /**
+   * Records a local deletion tombstone so it propagates to Cloudflare D1 on next sync.
+   */
+  recordDeletion(kind: SyncEntityKind, id: string): void {
+    if (!id) return;
+    const tombstones = readTombstones();
+    tombstones[kind][id] = Date.now();
+    writeTombstones(tombstones);
+  },
+
+  /**
+   * Clears a deletion tombstone if an item with the same ID is re-created/saved.
+   */
+  clearDeletion(kind: SyncEntityKind, id: string): void {
+    if (!id) return;
+    const tombstones = readTombstones();
+    if (id in tombstones[kind]) {
+      delete tombstones[kind][id];
+      writeTombstones(tombstones);
+    }
+  },
+
+  /**
+   * Schedules a debounced background sync after local mutations.
+   */
+  scheduleSync(delayMs = 1200): void {
+    if (!cloudflareAuth.isAuthenticated()) return;
+    if (scheduledSyncTimer) {
+      clearTimeout(scheduledSyncTimer);
+    }
+    scheduledSyncTimer = setTimeout(() => {
+      scheduledSyncTimer = null;
+      if (cloudflareAuth.isAuthenticated() && navigator.onLine) {
+        this.syncNow();
+      }
+    }, delayMs);
+  },
+
+  /**
    * Upload an image Blob to Cloudflare R2
    */
   async uploadImage(blob: Blob): Promise<{ url: string; key: string }> {
@@ -145,7 +220,7 @@ export const cloudflareSync = {
   /**
    * Main two-way synchronization run
    */
-  async syncNow(): Promise<void> {
+  async syncNow(options?: { replaceRemote?: boolean }): Promise<void> {
     if (state.isSyncing) return;
     if (!navigator.onLine) {
       updateState({ error: 'You are currently offline' });
@@ -177,12 +252,13 @@ export const cloudflareSync = {
         }
       }
 
-      // 2. Prepare payload for Cloudflare D1
+      // 2. Prepare payload for Cloudflare D1 (active records + deletion tombstones)
       const currentRecipes = await db.recipes.toArray();
       const currentMealPlans = await db.mealPlans.toArray();
       const currentGroceries = await db.groceryItems.toArray();
+      const tombstones = readTombstones();
 
-      const formattedRecipes = currentRecipes.map(r => ({
+      const formattedRecipes: Record<string, unknown>[] = currentRecipes.map(r => ({
         id: r.id,
         title: r.title,
         description: r.description,
@@ -204,7 +280,19 @@ export const cloudflareSync = {
         instructions: (r.steps || []).map(s => s.instruction),
       }));
 
-      const formattedMealPlans = currentMealPlans.map(m => ({
+      for (const [deletedId, deletedAt] of Object.entries(tombstones.recipes)) {
+        if (!currentRecipes.some(r => r.id === deletedId)) {
+          formattedRecipes.push({
+            id: deletedId,
+            title: '__deleted__',
+            createdAt: deletedAt,
+            updatedAt: deletedAt,
+            deletedAt,
+          });
+        }
+      }
+
+      const formattedMealPlans: Record<string, unknown>[] = currentMealPlans.map(m => ({
         id: m.id,
         date: m.date,
         slot: m.slot,
@@ -216,7 +304,20 @@ export const cloudflareSync = {
         updatedAt: Date.now(),
       }));
 
-      const formattedGroceries = currentGroceries.map(g => ({
+      for (const [deletedId, deletedAt] of Object.entries(tombstones.mealPlans)) {
+        if (!currentMealPlans.some(m => m.id === deletedId)) {
+          formattedMealPlans.push({
+            id: deletedId,
+            date: '1970-01-01',
+            slot: 'breakfast',
+            createdAt: deletedAt,
+            updatedAt: deletedAt,
+            deletedAt,
+          });
+        }
+      }
+
+      const formattedGroceries: Record<string, unknown>[] = currentGroceries.map(g => ({
         id: g.id,
         name: g.name,
         quantity: g.amount,
@@ -227,6 +328,19 @@ export const cloudflareSync = {
         createdAt: Date.now(),
         updatedAt: Date.now(),
       }));
+
+      for (const [deletedId, deletedAt] of Object.entries(tombstones.groceries)) {
+        if (!currentGroceries.some(g => g.id === deletedId)) {
+          formattedGroceries.push({
+            id: deletedId,
+            name: '__deleted__',
+            category: 'Other',
+            createdAt: deletedAt,
+            updatedAt: deletedAt,
+            deletedAt,
+          });
+        }
+      }
 
       const lastSynced = state.lastSyncedAt || 0;
 
@@ -242,6 +356,7 @@ export const cloudflareSync = {
           mealPlans: formattedMealPlans,
           groceries: formattedGroceries,
           lastSyncedAt: lastSynced,
+          replaceRemote: Boolean(options?.replaceRemote),
         }),
       });
 
@@ -271,10 +386,29 @@ export const cloudflareSync = {
         throw new Error('Cloud sync API returned an unexpected non-JSON response.');
       }
 
+      // Clear tombstones that were just acknowledged by the server
+      const latestTombstones = readTombstones();
+      for (const id of Object.keys(tombstones.recipes)) {
+        if (latestTombstones.recipes[id] === tombstones.recipes[id]) {
+          delete latestTombstones.recipes[id];
+        }
+      }
+      for (const id of Object.keys(tombstones.mealPlans)) {
+        if (latestTombstones.mealPlans[id] === tombstones.mealPlans[id]) {
+          delete latestTombstones.mealPlans[id];
+        }
+      }
+      for (const id of Object.keys(tombstones.groceries)) {
+        if (latestTombstones.groceries[id] === tombstones.groceries[id]) {
+          delete latestTombstones.groceries[id];
+        }
+      }
+      writeTombstones(latestTombstones);
+
       // 4. Merge incoming changes into IndexedDB while preserving local-only metadata
       // Merge remote recipes
       for (const remoteR of syncResult.recipes || []) {
-        if (remoteR.deletedAt) {
+        if (remoteR.deletedAt || latestTombstones.recipes[remoteR.id]) {
           await db.recipes.delete(remoteR.id);
         } else {
           const existing = await db.recipes.get(remoteR.id);
@@ -322,7 +456,7 @@ export const cloudflareSync = {
 
       // Merge remote meal plans
       for (const remoteM of syncResult.mealPlans || []) {
-        if (remoteM.deletedAt) {
+        if (remoteM.deletedAt || latestTombstones.mealPlans[remoteM.id]) {
           await db.mealPlans.delete(remoteM.id);
         } else {
           const existing = await db.mealPlans.get(remoteM.id);
@@ -341,7 +475,7 @@ export const cloudflareSync = {
 
       // Merge remote groceries
       for (const remoteG of syncResult.groceries || []) {
-        if (remoteG.deletedAt) {
+        if (remoteG.deletedAt || latestTombstones.groceries[remoteG.id]) {
           await db.groceryItems.delete(remoteG.id);
         } else {
           const existing = await db.groceryItems.get(remoteG.id);

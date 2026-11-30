@@ -30,8 +30,8 @@ export const SEED_RECIPES: Recipe[] = [
     servings: 4,
     categories: ['Breakfast', 'Quick Meals'],
     isFavorite: true,
-    createdAt: new Date().toISOString(),
-    updatedAt: new Date().toISOString(),
+    createdAt: '2024-01-01T00:00:00.000Z',
+    updatedAt: '2024-01-01T00:00:00.000Z',
     ingredients: [
       { id: 'bp-1', name: 'All-Purpose Flour', amount: 2, unit: 'cup', displayFraction: '2', section: 'For the Batter' },
       { id: 'bp-2', name: 'Granulated Sugar', amount: 2, unit: 'tbsp', displayFraction: '2', section: 'For the Batter' },
@@ -62,8 +62,8 @@ export const SEED_RECIPES: Recipe[] = [
     servings: 8,
     categories: ['Desserts', 'Breakfast'],
     isFavorite: false,
-    createdAt: new Date().toISOString(),
-    updatedAt: new Date().toISOString(),
+    createdAt: '2024-01-01T00:00:00.000Z',
+    updatedAt: '2024-01-01T00:00:00.000Z',
     ingredients: [
       { id: 'cr-1', name: 'All-Purpose Flour', amount: 3, unit: 'cup', displayFraction: '3', section: 'For the Dough' },
       { id: 'cr-2', name: 'Active Dry Yeast', amount: 2.25, unit: 'tsp', displayFraction: '2 1/4', section: 'For the Dough' },
@@ -98,8 +98,8 @@ export const SEED_RECIPES: Recipe[] = [
     servings: 2,
     categories: ['Quick Meals', 'Dinner'],
     isFavorite: false,
-    createdAt: new Date().toISOString(),
-    updatedAt: new Date().toISOString(),
+    createdAt: '2024-01-01T00:00:00.000Z',
+    updatedAt: '2024-01-01T00:00:00.000Z',
     ingredients: [
       { id: 'gp-1', name: 'Spaghetti Pasta', amount: 8, unit: 'oz', displayFraction: '8' },
       { id: 'gp-2', name: 'Garlic Cloves', amount: 6, unit: 'clove', displayFraction: '6' },

@@ -16,33 +16,36 @@ export const onRequestPost = async ({ request, env }: { request: Request; env: E
       mealPlans?: any[];
       groceries?: any[];
       lastSyncedAt?: number;
+      replaceRemote?: boolean;
     };
 
     const clientRecipes = body.recipes || [];
     const clientMealPlans = body.mealPlans || [];
     const clientGroceries = body.groceries || [];
     const lastSyncedAt = body.lastSyncedAt || 0;
+    const replaceRemote = Boolean(body.replaceRemote);
     const now = Date.now();
 
     // 1. Process incoming recipes
     for (const r of clientRecipes) {
-      if (!r.id || !r.title) continue;
+      if (!r.id || (!r.title && !r.deletedAt)) continue;
       const updatedAt = r.updatedAt || now;
       const createdAt = r.createdAt || now;
       const categoriesJson = JSON.stringify(r.categories || []);
+      const title = r.title || '__deleted__';
 
       await env.DB.prepare(
         `INSERT INTO recipes (id, user_id, title, description, prep_time, cook_time, servings, hero_image_url, categories, is_favorite, created_at, updated_at, deleted_at)
          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
          ON CONFLICT(id) DO UPDATE SET
-           title = excluded.title,
-           description = excluded.description,
-           prep_time = excluded.prep_time,
-           cook_time = excluded.cook_time,
-           servings = excluded.servings,
-           hero_image_url = excluded.hero_image_url,
-           categories = excluded.categories,
-           is_favorite = excluded.is_favorite,
+           title = CASE WHEN excluded.deleted_at IS NOT NULL THEN recipes.title ELSE excluded.title END,
+           description = CASE WHEN excluded.deleted_at IS NOT NULL THEN recipes.description ELSE excluded.description END,
+           prep_time = CASE WHEN excluded.deleted_at IS NOT NULL THEN recipes.prep_time ELSE excluded.prep_time END,
+           cook_time = CASE WHEN excluded.deleted_at IS NOT NULL THEN recipes.cook_time ELSE excluded.cook_time END,
+           servings = CASE WHEN excluded.deleted_at IS NOT NULL THEN recipes.servings ELSE excluded.servings END,
+           hero_image_url = CASE WHEN excluded.deleted_at IS NOT NULL THEN recipes.hero_image_url ELSE excluded.hero_image_url END,
+           categories = CASE WHEN excluded.deleted_at IS NOT NULL THEN recipes.categories ELSE excluded.categories END,
+           is_favorite = CASE WHEN excluded.deleted_at IS NOT NULL THEN recipes.is_favorite ELSE excluded.is_favorite END,
            updated_at = excluded.updated_at,
            deleted_at = excluded.deleted_at
          WHERE excluded.updated_at >= recipes.updated_at`
@@ -50,7 +53,7 @@ export const onRequestPost = async ({ request, env }: { request: Request; env: E
         .bind(
           r.id,
           user.id,
-          r.title,
+          title,
           r.description || '',
           r.prepTimeMinutes || 0,
           r.cookTimeMinutes || 0,
@@ -98,21 +101,23 @@ export const onRequestPost = async ({ request, env }: { request: Request; env: E
 
     // 2. Process incoming meal plans
     for (const m of clientMealPlans) {
-      if (!m.id || !m.date || !m.slot) continue;
+      if (!m.id || ((!m.date || !m.slot) && !m.deletedAt)) continue;
       const updatedAt = m.updatedAt || now;
       const createdAt = m.createdAt || now;
+      const date = m.date || '1970-01-01';
+      const slot = m.slot || 'breakfast';
 
       await env.DB.prepare(
         `INSERT INTO meal_plans (id, user_id, date, slot, recipe_id, custom_title, servings, servings_multiplier, is_completed, created_at, updated_at, deleted_at)
          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
          ON CONFLICT(id) DO UPDATE SET
-           date = excluded.date,
-           slot = excluded.slot,
-           recipe_id = excluded.recipe_id,
-           custom_title = excluded.custom_title,
-           servings = excluded.servings,
-           servings_multiplier = excluded.servings_multiplier,
-           is_completed = excluded.is_completed,
+           date = CASE WHEN excluded.deleted_at IS NOT NULL THEN meal_plans.date ELSE excluded.date END,
+           slot = CASE WHEN excluded.deleted_at IS NOT NULL THEN meal_plans.slot ELSE excluded.slot END,
+           recipe_id = CASE WHEN excluded.deleted_at IS NOT NULL THEN meal_plans.recipe_id ELSE excluded.recipe_id END,
+           custom_title = CASE WHEN excluded.deleted_at IS NOT NULL THEN meal_plans.custom_title ELSE excluded.custom_title END,
+           servings = CASE WHEN excluded.deleted_at IS NOT NULL THEN meal_plans.servings ELSE excluded.servings END,
+           servings_multiplier = CASE WHEN excluded.deleted_at IS NOT NULL THEN meal_plans.servings_multiplier ELSE excluded.servings_multiplier END,
+           is_completed = CASE WHEN excluded.deleted_at IS NOT NULL THEN meal_plans.is_completed ELSE excluded.is_completed END,
            updated_at = excluded.updated_at,
            deleted_at = excluded.deleted_at
          WHERE excluded.updated_at >= meal_plans.updated_at`
@@ -120,8 +125,8 @@ export const onRequestPost = async ({ request, env }: { request: Request; env: E
         .bind(
           m.id,
           user.id,
-          m.date,
-          m.slot,
+          date,
+          slot,
           m.recipeId || null,
           m.customTitle || null,
           m.servings || 1,
@@ -136,21 +141,22 @@ export const onRequestPost = async ({ request, env }: { request: Request; env: E
 
     // 3. Process incoming groceries
     for (const g of clientGroceries) {
-      if (!g.id || !g.name) continue;
+      if (!g.id || (!g.name && !g.deletedAt)) continue;
       const updatedAt = g.updatedAt || now;
       const createdAt = g.createdAt || now;
       const qty = typeof g.quantity === 'number' ? g.quantity : parseFloat(g.quantity) || 0;
+      const name = g.name || '__deleted__';
 
       await env.DB.prepare(
         `INSERT INTO groceries (id, user_id, name, quantity, unit, category, is_checked, is_manual, created_at, updated_at, deleted_at)
          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
          ON CONFLICT(id) DO UPDATE SET
-           name = excluded.name,
-           quantity = excluded.quantity,
-           unit = excluded.unit,
-           category = excluded.category,
-           is_checked = excluded.is_checked,
-           is_manual = excluded.is_manual,
+           name = CASE WHEN excluded.deleted_at IS NOT NULL THEN groceries.name ELSE excluded.name END,
+           quantity = CASE WHEN excluded.deleted_at IS NOT NULL THEN groceries.quantity ELSE excluded.quantity END,
+           unit = CASE WHEN excluded.deleted_at IS NOT NULL THEN groceries.unit ELSE excluded.unit END,
+           category = CASE WHEN excluded.deleted_at IS NOT NULL THEN groceries.category ELSE excluded.category END,
+           is_checked = CASE WHEN excluded.deleted_at IS NOT NULL THEN groceries.is_checked ELSE excluded.is_checked END,
+           is_manual = CASE WHEN excluded.deleted_at IS NOT NULL THEN groceries.is_manual ELSE excluded.is_manual END,
            updated_at = excluded.updated_at,
            deleted_at = excluded.deleted_at
          WHERE excluded.updated_at >= groceries.updated_at`
@@ -158,7 +164,7 @@ export const onRequestPost = async ({ request, env }: { request: Request; env: E
         .bind(
           g.id,
           user.id,
-          g.name,
+          name,
           qty,
           g.unit || '',
           g.category || 'Pantry',
@@ -169,6 +175,57 @@ export const onRequestPost = async ({ request, env }: { request: Request; env: E
           g.deletedAt || null
         )
         .run();
+    }
+
+    // 3b. If replaceRemote is set, soft-delete any cloud items not present on this device
+    if (replaceRemote) {
+      const activeRecipeIds = new Set(clientRecipes.filter((r) => r.id && !r.deletedAt).map((r) => r.id));
+      const existingRecipes = await env.DB.prepare(
+        `SELECT id FROM recipes WHERE user_id = ? AND deleted_at IS NULL`
+      )
+        .bind(user.id)
+        .all<{ id: string }>();
+      for (const row of existingRecipes.results || []) {
+        if (!activeRecipeIds.has(row.id)) {
+          await env.DB.prepare(
+            `UPDATE recipes SET deleted_at = ?, updated_at = ? WHERE id = ? AND user_id = ?`
+          )
+            .bind(now, now, row.id, user.id)
+            .run();
+        }
+      }
+
+      const activeMealIds = new Set(clientMealPlans.filter((m) => m.id && !m.deletedAt).map((m) => m.id));
+      const existingMeals = await env.DB.prepare(
+        `SELECT id FROM meal_plans WHERE user_id = ? AND deleted_at IS NULL`
+      )
+        .bind(user.id)
+        .all<{ id: string }>();
+      for (const row of existingMeals.results || []) {
+        if (!activeMealIds.has(row.id)) {
+          await env.DB.prepare(
+            `UPDATE meal_plans SET deleted_at = ?, updated_at = ? WHERE id = ? AND user_id = ?`
+          )
+            .bind(now, now, row.id, user.id)
+            .run();
+        }
+      }
+
+      const activeGroceryIds = new Set(clientGroceries.filter((g) => g.id && !g.deletedAt).map((g) => g.id));
+      const existingGroceries = await env.DB.prepare(
+        `SELECT id FROM groceries WHERE user_id = ? AND deleted_at IS NULL`
+      )
+        .bind(user.id)
+        .all<{ id: string }>();
+      for (const row of existingGroceries.results || []) {
+        if (!activeGroceryIds.has(row.id)) {
+          await env.DB.prepare(
+            `UPDATE groceries SET deleted_at = ?, updated_at = ? WHERE id = ? AND user_id = ?`
+          )
+            .bind(now, now, row.id, user.id)
+            .run();
+        }
+      }
     }
 
     // 4. Pull updates since lastSyncedAt
