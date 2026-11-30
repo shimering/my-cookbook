@@ -792,7 +792,6 @@ export const RecipeFormModal: React.FC<RecipeFormModalProps> = ({
     const qtyOptions = getQtyOptions(formUnitSystem, ing.unit);
     const currentQtyVal = ing.displayFraction || (ing.amount ? ing.amount.toString() : '1');
     const hasCustomQty = currentQtyVal && !qtyOptions.includes(currentQtyVal);
-    const ingSection = (ing.section || '').trim();
     const isDragging = draggedIngIndex === index;
     const isDragOver = dragOverIngIndex === index && draggedIngIndex !== index;
 
@@ -800,28 +799,6 @@ export const RecipeFormModal: React.FC<RecipeFormModalProps> = ({
       <div
         key={ing.id}
         data-ing-index={index}
-        draggable
-        onDragStart={(e) => {
-          e.dataTransfer.effectAllowed = 'move';
-          e.dataTransfer.setData('text/plain', String(index));
-          setDraggedIngIndex(index);
-        }}
-        onDragOver={(e) => {
-          if (draggedIngIndex === null) return;
-          e.preventDefault();
-          e.stopPropagation();
-          e.dataTransfer.dropEffect = 'move';
-          if (dragOverIngIndex !== index) {
-            setDragOverIngIndex(index);
-            setDragOverSection(null);
-          }
-        }}
-        onDrop={(e) => {
-          e.preventDefault();
-          e.stopPropagation();
-          handleIngDropOnItem(index, ingSection);
-        }}
-        onDragEnd={resetIngDragState}
         className={`flex items-center space-x-1.5 bg-white p-2 rounded-[16px] border shadow-xs transition-all ${
           isDragging
             ? 'opacity-50 scale-[0.98] border-[#E85D75] ring-2 ring-[#E85D75]/30'
@@ -942,6 +919,7 @@ export const RecipeFormModal: React.FC<RecipeFormModalProps> = ({
             }}
             items={grocerySuggestions}
             placeholder="Ingredient name (e.g. Flour)"
+            dropdownAlign="right"
             className="w-full px-2.5 py-1.5 bg-white border border-[#F3E5D8] rounded-[10px] text-xs font-medium text-[#3D231D] placeholder-[#8C726B]/50 focus:outline-none focus:border-[#E85D75] focus:ring-1 focus:ring-[#E85D75]/40"
             ariaLabel="Ingredient name"
           />
@@ -1593,19 +1571,6 @@ export const RecipeFormModal: React.FC<RecipeFormModalProps> = ({
                       <div
                         key={group.section || 'main-section'}
                         data-ing-section={group.section}
-                        onDragOver={(e) => {
-                          if (draggedIngIndex === null) return;
-                          e.preventDefault();
-                          e.dataTransfer.dropEffect = 'move';
-                          if (dragOverSection !== group.section) {
-                            setDragOverSection(group.section);
-                            setDragOverIngIndex(null);
-                          }
-                        }}
-                        onDrop={(e) => {
-                          e.preventDefault();
-                          handleIngDropOnSection(group.section);
-                        }}
                         className={`rounded-[20px] overflow-hidden border transition-all ${
                           isSecDragOver
                             ? 'ring-2 ring-[#E85D75] border-[#E85D75] bg-[#FFF0F3]/40'
@@ -1700,25 +1665,6 @@ export const RecipeFormModal: React.FC<RecipeFormModalProps> = ({
                     <div
                       key={step.id}
                       data-step-index={index}
-                      draggable
-                      onDragStart={(e) => {
-                        e.dataTransfer.effectAllowed = 'move';
-                        e.dataTransfer.setData('text/plain', String(index));
-                        setDraggedStepIndex(index);
-                      }}
-                      onDragOver={(e) => {
-                        if (draggedStepIndex === null) return;
-                        e.preventDefault();
-                        e.dataTransfer.dropEffect = 'move';
-                        if (dragOverStepIndex !== index) {
-                          setDragOverStepIndex(index);
-                        }
-                      }}
-                      onDrop={(e) => {
-                        e.preventDefault();
-                        handleStepDrop(index);
-                      }}
-                      onDragEnd={resetStepDragState}
                       className={`p-3.5 rounded-2xl shadow-xs space-y-2 border transition-all ${
                         isStepDragging
                           ? 'opacity-50 scale-[0.98] bg-[#FDECC8]/60 border-[#E85D75] ring-2 ring-[#E85D75]/30'
