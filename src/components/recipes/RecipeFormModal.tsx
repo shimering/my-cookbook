@@ -1749,44 +1749,10 @@ export const RecipeFormModal: React.FC<RecipeFormModalProps> = ({
                 })}
               </div>
             </div>
-
-            {/* Danger Zone: Delete Recipe (Only visible when editing an existing recipe) */}
-            {isEditing && onDelete && (
-              <div className="pt-4 border-t border-[#F3E5D8]/80">
-                <div className="bg-[#FFF5F5] border border-red-200/80 rounded-[24px] p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                  <div>
-                    <h4 className="text-sm font-bold text-red-700">Delete this recipe</h4>
-                    <p className="text-xs text-[#8C726B] mt-0.5">
-                      Permanently remove this recipe from your cookbook.
-                    </p>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => setShowDeleteConfirm(true)}
-                    className="self-start sm:self-auto inline-flex items-center space-x-1.5 px-4 py-2 bg-white hover:bg-red-600 hover:text-white border border-red-300 text-red-600 text-xs font-bold rounded-full transition-colors shadow-2xs cursor-pointer"
-                  >
-                    <Trash2 className="w-3.5 h-3.5" />
-                    <span>Delete Recipe</span>
-                  </button>
-                </div>
-              </div>
-            )}
           </div>
 
-          {/* Sticky Footer Bar with Prominent Save Recipe Button and Delete Option */}
+          {/* Sticky Footer Bar with Prominent Save Recipe Button */}
           <div className="p-4 border-t border-[#F3E5D8] bg-white shrink-0 z-20 shadow-xs flex items-center gap-2.5">
-            {isEditing && onDelete && (
-              <button
-                type="button"
-                onClick={() => setShowDeleteConfirm(true)}
-                className="py-3.5 px-4 bg-red-50 hover:bg-red-100 text-red-600 border border-red-200 font-bold rounded-full text-xs sm:text-sm transition-all duration-200 cursor-pointer flex items-center justify-center space-x-1.5 shrink-0"
-                aria-label="Delete Recipe"
-                title="Delete Recipe"
-              >
-                <Trash2 className="w-4 h-4" />
-                <span className="hidden sm:inline">Delete</span>
-              </button>
-            )}
             <button
               type="submit"
               className="flex-1 py-3.5 px-6 bg-[#E85D75] hover:bg-[#D94C65] active:scale-98 text-white font-bold rounded-full shadow-strawberry text-base transition-all duration-200 cursor-pointer flex items-center justify-center space-x-2"
