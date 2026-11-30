@@ -239,22 +239,35 @@ export const RecipePhotoFramingEditor: React.FC<RecipePhotoFramingEditorProps> =
   };
 
   // Zoom slider change
-  const handleScaleChange = (newScale: number) => {
-    const clampedScale = Math.max(minScale, Math.min(3.0, newScale));
-    setScale(clampedScale);
-    setPosition((pos) => clampPosition(pos, clampedScale));
-  };
+  const handleScaleChange = useCallback(
+    (newScale: number) => {
+      const clampedScale = Math.max(minScale, Math.min(3.0, newScale));
+      setScale(clampedScale);
+      setPosition((pos) => clampPosition(pos, clampedScale));
+    },
+    [minScale, clampPosition]
+  );
 
-  // Wheel zoom over frame
-  const handleWheel = (e: React.WheelEvent<HTMLDivElement>) => {
-    if (disabled) return;
-    e.preventDefault();
-    const zoomStep = 0.08;
-    const delta = e.deltaY < 0 ? zoomStep : -zoomStep;
-    handleScaleChange(scale + delta);
-  };
+  // Native non-passive wheel zoom over frame so modal does not scroll while zooming
+  useEffect(() => {
+    const el = containerRef.current;
+    if (!el || disabled) return;
 
-  // Reset to default 100% center (or fitScale if autoFitNonMatching)
+    const onWheel = (e: WheelEvent) => {
+      e.preventDefault();
+      e.stopPropagation();
+      const zoomStep = 0.08;
+      const delta = e.deltaY < 0 ? zoomStep : -zoomStep;
+      handleScaleChange(scale + delta);
+    };
+
+    el.addEventListener('wheel', onWheel, { passive: false });
+    return () => {
+      el.removeEventListener('wheel', onWheel);
+    };
+  }, [disabled, scale, handleScaleChange]);
+
+  // Reset to default 100% center
   const handleReset = () => {
     setScale(1.0);
     setPosition({ x: 0, y: 0 });
@@ -269,14 +282,13 @@ export const RecipePhotoFramingEditor: React.FC<RecipePhotoFramingEditorProps> =
     <div className="space-y-3">
       {/* 16:9 Interactive Photo Frame */}
       <div className="relative w-full aspect-video rounded-[24px] overflow-hidden border-2 border-[#F3E5D8] bg-[#FFFDF7] shadow-cozy group select-none">
-        {/* Interactive Image Container */}
+        {/* Interactive Image Container (Pointer Capture isolated from overlay buttons) */}
         <div
           ref={containerRef}
           onPointerDown={handlePointerDown}
           onPointerMove={handlePointerMove}
           onPointerUp={handlePointerUp}
           onPointerCancel={handlePointerUp}
-          onWheel={handleWheel}
           className={`relative w-full h-full overflow-hidden touch-none ${
             isDragging ? 'cursor-grabbing' : 'cursor-grab'
           }`}
@@ -315,45 +327,48 @@ export const RecipePhotoFramingEditor: React.FC<RecipePhotoFramingEditorProps> =
             <div className="border-r border-white/60" />
             <div />
           </div>
+        </div>
 
-          {/* Quick Helper Pill (Visible when hovering) */}
-          <div className="absolute top-3 left-3 pointer-events-none opacity-80 group-hover:opacity-100 transition-opacity">
-            <span className="px-2.5 py-1 bg-black/60 backdrop-blur-md text-white text-[11px] font-medium rounded-full flex items-center space-x-1 shadow-sm">
-              <Move className="w-3 h-3 text-[#FFE599]" />
-              <span>Drag to move</span>
-            </span>
-          </div>
+        {/* Quick Helper Pill (Sibling outside pointer-capture container) */}
+        <div className="absolute top-3 left-3 z-10 pointer-events-none opacity-80 group-hover:opacity-100 transition-opacity">
+          <span className="px-2.5 py-1 bg-black/60 backdrop-blur-md text-white text-[11px] font-medium rounded-full flex items-center space-x-1 shadow-sm">
+            <Move className="w-3 h-3 text-[#FFE599]" />
+            <span>Drag to move</span>
+          </span>
+        </div>
 
-          {/* Action buttons (Take photo / gallery / remove) */}
-          <div className="absolute top-3 right-3 flex items-center space-x-1.5 opacity-90 group-hover:opacity-100 transition-opacity">
-            <button
-              type="button"
-              onClick={onTakePhoto}
-              className="p-2 rounded-full bg-white/90 hover:bg-white text-[#E85D75] shadow-sm backdrop-blur-xs active:scale-95 transition-all cursor-pointer"
-              title="Retake photo with camera"
-              aria-label="Retake photo with camera"
-            >
-              <Camera className="w-3.5 h-3.5 stroke-[2.2]" />
-            </button>
-            <button
-              type="button"
-              onClick={onFromGallery}
-              className="p-2 rounded-full bg-white/90 hover:bg-white text-[#3D231D] shadow-sm backdrop-blur-xs active:scale-95 transition-all cursor-pointer"
-              title="Replace from photo gallery"
-              aria-label="Replace from photo gallery"
-            >
-              <ImageIcon className="w-3.5 h-3.5 stroke-[2.2]" />
-            </button>
-            <button
-              type="button"
-              onClick={onRemove}
-              className="p-2 rounded-full bg-red-500/90 hover:bg-red-600 text-white shadow-sm backdrop-blur-xs active:scale-95 transition-all cursor-pointer"
-              title="Remove recipe photo"
-              aria-label="Remove recipe photo"
-            >
-              <Trash2 className="w-3.5 h-3.5" />
-            </button>
-          </div>
+        {/* Action buttons (Sibling outside pointer-capture container so clicks always register) */}
+        <div
+          onPointerDown={(e) => e.stopPropagation()}
+          className="absolute top-3 right-3 z-20 flex items-center space-x-1.5 opacity-95 group-hover:opacity-100 transition-opacity"
+        >
+          <button
+            type="button"
+            onClick={onTakePhoto}
+            className="p-2.5 rounded-full bg-white/95 hover:bg-white text-[#E85D75] shadow-md backdrop-blur-xs active:scale-95 transition-all cursor-pointer"
+            title="Retake photo with camera"
+            aria-label="Retake photo with camera"
+          >
+            <Camera className="w-4 h-4 stroke-[2.2]" />
+          </button>
+          <button
+            type="button"
+            onClick={onFromGallery}
+            className="p-2.5 rounded-full bg-white/95 hover:bg-white text-[#3D231D] shadow-md backdrop-blur-xs active:scale-95 transition-all cursor-pointer"
+            title="Replace from photo gallery"
+            aria-label="Replace from photo gallery"
+          >
+            <ImageIcon className="w-4 h-4 stroke-[2.2]" />
+          </button>
+          <button
+            type="button"
+            onClick={onRemove}
+            className="p-2.5 rounded-full bg-red-500/95 hover:bg-red-600 text-white shadow-md backdrop-blur-xs active:scale-95 transition-all cursor-pointer"
+            title="Remove recipe photo"
+            aria-label="Remove recipe photo"
+          >
+            <Trash2 className="w-4 h-4" />
+          </button>
         </div>
       </div>
 

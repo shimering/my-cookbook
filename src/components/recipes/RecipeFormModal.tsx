@@ -1170,6 +1170,7 @@ export const RecipeFormModal: React.FC<RecipeFormModalProps> = ({
 
               {originalHeroImage || heroImage ? (
                 <RecipePhotoFramingEditor
+                  key={originalHeroImage || heroImage}
                   imageSrc={originalHeroImage || heroImage}
                   initialScale={heroImageScale}
                   initialPosition={heroImagePosition}
